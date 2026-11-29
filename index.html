@@ -125,6 +125,11 @@
   // ---------- свои сервисы (общие для обоих ядер: домены – одни и те же данные) ----------
   const customShared = JSON.parse(store.get('custom') || '[]');
   const customList = () => customShared;
+  // Стандартный пункт «Мой список» – всегда в наборе, выключен по умолчанию.
+  const DEFAULT_LIST_URL = 'https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list';
+  if (!customShared.some((c) => c.preset)) {
+    customShared.push({ name: 'Мой список', text: '', url: DEFAULT_LIST_URL, dir: 'proxy', on: false, open: false, preset: true });
+  }
   const svcMetaHtml = (c, i) => {
     const tokens = (c.text || '').split(/[\s,]+/).filter((s) => s.trim()).length;
     const dom = PM.domains(c.text || '').length, ipCnt = PM.cidrs(c.text || '').length, valid = dom + ipCnt;
@@ -154,11 +159,14 @@
         '<textarea class="mono" data-act="text" rows="8" placeholder="example.com&#10;1.2.3.0/24&#10;8.8.8.8">' + esc(c.text || '') + '</textarea>' +
         '<label class="field">Или ссылка на список в GitHub (raw-файл) – роутер обновит его сам, без перегенерации. В файле строки вида <code>DOMAIN-SUFFIX,example.com</code> (домен с поддоменами) или <code>IP-CIDR,1.2.3.0/24</code> – домены и IP можно смешивать. Она главнее списка выше.</label>' +
         '<input type="url" data-act="url" value="' + esc(c.url || '') + '" placeholder="https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list">' +
+        '<p class="hint" style="margin:6px 0 0">Ссылка-список работает только в <b>Mihomo</b> – у Xray такого механизма нет: если ядро Xray, галочку не включайте, а вставьте домены и IP текстом выше.</p>' +
         '<div class="svc-dir">Куда:' +
           '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="proxy"' + (c.dir !== 'direct' ? ' checked' : '') + '>через прокси</label>' +
           '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="direct"' + (c.dir === 'direct' ? ' checked' : '') + '>напрямую</label>' +
         '</div>' +
-        '<button class="svc-del" type="button">Удалить сервис</button>' +
+        (c.preset
+          ? '<p class="hint" style="margin:10px 0 0">Стандартный пункт: список лежит в репозитории (<code>lists/my-domains.list</code>) – правьте его на GitHub, роутер обновит сам. Удалить его нельзя, можно выключить галочкой.</p>'
+          : '<button class="svc-del" type="button">Удалить сервис</button>') +
       '</div>' +
     '</div>';
 
@@ -191,7 +199,8 @@
       $('[data-act=url]', el).addEventListener('input', (e) => { c.url = e.target.value; meta.innerHTML = svcMetaHtml(c, i); });
       $('[data-act=dir][value=proxy]', el).addEventListener('change', () => { c.dir = 'proxy'; meta.innerHTML = svcMetaHtml(c, i); });
       $('[data-act=dir][value=direct]', el).addEventListener('change', () => { c.dir = 'direct'; meta.innerHTML = svcMetaHtml(c, i); });
-      $('.svc-del', el).addEventListener('click', () => {
+      const del = $('.svc-del', el);
+      if (del) del.addEventListener('click', () => {
         customList().splice(i, 1);
         renderCustomList();
         render();
