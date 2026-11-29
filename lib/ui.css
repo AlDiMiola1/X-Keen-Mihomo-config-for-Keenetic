@@ -81,6 +81,8 @@ button.btn.mini { padding: 4px 12px; font-size: 13px; box-shadow: 2px 3px 0 var(
 .svc.open .chev { transform: rotate(180deg); }
 .svc-body { padding: 2px 12px 12px; border-top: 2px dashed var(--line); }
 .svc-body .field { margin: 10px 0 6px; }
+.svc-body textarea { min-height: 160px; }
+.svc-body input[type=text] { max-width: 320px; }
 .svc-dir { display: flex; gap: 16px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .svc-dir label { display: flex; gap: 6px; align-items: center; cursor: pointer; color: var(--text); }
 .svc-dir input { accent-color: var(--slime); margin: 0; }

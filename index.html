@@ -145,7 +145,7 @@
       '<div class="svc-body"' + (c.open ? '' : ' hidden') + '>' +
         '<label class="field" style="margin-top:10px">Имя<input type="text" data-act="name" maxlength="40" value="' + esc(c.name || '') + '"></label>' +
         '<label class="field">Домены – по одному в строке или через запятую, можно вставить пачкой</label>' +
-        '<textarea class="mono" data-act="text" rows="4" style="min-height:80px" placeholder="example.com&#10;chat.example.org">' + esc(c.text || '') + '</textarea>' +
+        '<textarea class="mono" data-act="text" rows="8" placeholder="example.com&#10;chat.example.org">' + esc(c.text || '') + '</textarea>' +
         '<div class="svc-dir">Куда:' +
           '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="proxy"' + (c.dir !== 'direct' ? ' checked' : '') + '>через прокси</label>' +
           '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="direct"' + (c.dir === 'direct' ? ' checked' : '') + '>напрямую</label>' +
@@ -175,7 +175,11 @@
         c.name = e.target.value;
         $('.svc-name', el).textContent = c.name || 'Сервис ' + (i + 1);
       });
-      $('[data-act=text]', el).addEventListener('input', (e) => { c.text = e.target.value; meta.innerHTML = svcMetaHtml(c, i); });
+      // Поле доменов растёт под содержимое: весь список виден целиком.
+      const ta = $('[data-act=text]', el);
+      const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 4, 160) + 'px'; };
+      grow();
+      ta.addEventListener('input', (e) => { c.text = e.target.value; meta.innerHTML = svcMetaHtml(c, i); grow(); });
       $('[data-act=dir][value=proxy]', el).addEventListener('change', () => { c.dir = 'proxy'; meta.innerHTML = svcMetaHtml(c, i); });
       $('[data-act=dir][value=direct]', el).addEventListener('change', () => { c.dir = 'direct'; meta.innerHTML = svcMetaHtml(c, i); });
       $('.svc-del', el).addEventListener('click', () => {
