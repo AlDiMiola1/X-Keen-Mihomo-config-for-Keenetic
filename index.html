@@ -145,11 +145,13 @@
     parts.push(c.dir === 'direct' ? 'напрямую' : 'прокси');
     return parts.join(' · ');
   };
+  const SVC_TIP = 'Ссылка-список на GitHub работает только в Mihomo – у Xray такого механизма нет. Если ядро Xray: галочку не включайте, домены и IP вставьте текстом выше.';
   const svcCard = (c, i) =>
     '<div class="svc' + (c.on ? ' on' : '') + (c.open ? ' open' : '') + '">' +
       '<div class="svc-head">' +
         '<input type="checkbox" data-act="on"' + (c.on !== false ? ' checked' : '') + '>' +
         '<span class="svc-name">' + esc(c.name || 'Сервис ' + (i + 1)) + '</span>' +
+        (c.preset ? '<span class="i" data-tip="' + esc(SVC_TIP) + '">i</span>' : '') +
         '<span class="svc-meta">' + svcMetaHtml(c, i) + '</span>' +
         '<span class="chev">▾</span>' +
       '</div>' +
@@ -178,7 +180,7 @@
       const c = list[i];
       const meta = $('.svc-meta', el);
       $('.svc-head', el).addEventListener('click', (e) => {
-        if (e.target.closest('input')) return;
+        if (e.target.closest('input, .i')) return;
         c.open = !c.open;
         $('.svc-body', el).hidden = !c.open;
         el.classList.toggle('open', c.open);

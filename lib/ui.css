@@ -77,6 +77,15 @@ button.btn.mini { padding: 4px 12px; font-size: 13px; box-shadow: 2px 3px 0 var(
 .svc-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .svc-meta { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .svc-meta .bad { color: var(--err); font-weight: 700; }
+/* Буква i с подсказкой при наведении */
+.svc .i { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 50%;
+  color: var(--muted); font-size: 11px; font-weight: 800; line-height: 12px; text-align: center; cursor: help; position: relative; }
+.svc .i:hover { border-color: var(--slime); color: var(--slime); }
+.svc .i::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: -10px; width: 250px;
+  background: var(--ink); color: var(--text); border: 2px solid var(--line); border-radius: 8px; padding: 9px 11px;
+  font-size: 12px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal;
+  box-shadow: 3px 3px 0 var(--purple); opacity: 0; visibility: hidden; transition: opacity .15s; z-index: 10; pointer-events: none; }
+.svc .i:hover::after { opacity: 1; visibility: visible; }
 .chev { flex: none; color: var(--muted); transition: transform .15s; }
 .svc.open .chev { transform: rotate(180deg); }
 .svc-body { padding: 2px 12px 12px; border-top: 2px dashed var(--line); }
