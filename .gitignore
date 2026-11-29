@@ -1,0 +1,8 @@
+# Локальные рабочие файлы, в репозиторий не попадают
+TASKS.md
+TODO.md
+
+# Системный мусор
+Thumbs.db
+.DS_Store
+desktop.ini
