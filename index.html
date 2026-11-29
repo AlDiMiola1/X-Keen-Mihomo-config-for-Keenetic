@@ -152,7 +152,7 @@
         '<label class="field" style="margin-top:10px">Имя<input type="text" data-act="name" maxlength="40" value="' + esc(c.name || '') + '"></label>' +
         '<label class="field">Домены и IP-подсети (CIDR, как маршруты в Keenetic) – по одному в строке или через запятую, можно вставить пачкой</label>' +
         '<textarea class="mono" data-act="text" rows="8" placeholder="example.com&#10;1.2.3.0/24&#10;8.8.8.8">' + esc(c.text || '') + '</textarea>' +
-        '<label class="field">Или ссылка на список в GitHub (raw-файл, в файле по строке вида <code>+.example.com</code>) – роутер обновит такой список сам, без перегенерации. Она главнее списка выше.</label>' +
+        '<label class="field">Или ссылка на список в GitHub (raw-файл) – роутер обновит его сам, без перегенерации. В файле строки вида <code>DOMAIN-SUFFIX,example.com</code> (домен с поддоменами) или <code>IP-CIDR,1.2.3.0/24</code> – домены и IP можно смешивать. Она главнее списка выше.</label>' +
         '<input type="url" data-act="url" value="' + esc(c.url || '') + '" placeholder="https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list">' +
         '<div class="svc-dir">Куда:' +
           '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="proxy"' + (c.dir !== 'direct' ? ' checked' : '') + '>через прокси</label>' +
