@@ -127,10 +127,16 @@
   const customList = () => customShared;
   const svcMetaHtml = (c, i) => {
     const tokens = (c.text || '').split(/[\s,]+/).filter((s) => s.trim()).length;
-    const valid = PM.domains(c.text || '').length, bad = tokens - valid;
+    const dom = PM.domains(c.text || '').length, ipCnt = PM.cidrs(c.text || '').length, valid = dom + ipCnt;
     const parts = [];
-    if (valid) parts.push(valid + ' дом.');
-    if (bad) parts.push('<span class="bad">' + bad + ' не домен' + (bad > 1 ? 'а' : '') + '</span>');
+    if (dom && ipCnt) parts.push(dom + ' дом. · ' + ipCnt + ' IP');
+    else if (dom) parts.push(dom + ' дом.');
+    else if (ipCnt) parts.push(ipCnt + ' IP');
+    const bad = tokens - valid;
+    if (bad) parts.push('<span class="bad">' + bad + ' мимо' + '</span>');
+    const u = (c.url || '').trim();
+    if (u && /^https?:\/\/\S+$/.test(u)) parts.push('список по ссылке');
+    else if (u) parts.push('<span class="bad">битая ссылка</span>');
     parts.push(c.dir === 'direct' ? 'напрямую' : 'прокси');
     return parts.join(' · ');
   };
@@ -144,8 +150,10 @@
       '</div>' +
       '<div class="svc-body"' + (c.open ? '' : ' hidden') + '>' +
         '<label class="field" style="margin-top:10px">Имя<input type="text" data-act="name" maxlength="40" value="' + esc(c.name || '') + '"></label>' +
-        '<label class="field">Домены – по одному в строке или через запятую, можно вставить пачкой</label>' +
-        '<textarea class="mono" data-act="text" rows="8" placeholder="example.com&#10;chat.example.org">' + esc(c.text || '') + '</textarea>' +
+        '<label class="field">Домены и IP-подсети (CIDR, как маршруты в Keenetic) – по одному в строке или через запятую, можно вставить пачкой</label>' +
+        '<textarea class="mono" data-act="text" rows="8" placeholder="example.com&#10;1.2.3.0/24&#10;8.8.8.8">' + esc(c.text || '') + '</textarea>' +
+        '<label class="field">Или ссылка на список в GitHub (raw-файл, в файле по строке вида <code>+.example.com</code>) – роутер обновит такой список сам, без перегенерации. Она главнее списка выше.</label>' +
+        '<input type="url" data-act="url" value="' + esc(c.url || '') + '" placeholder="https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list">' +
         '<div class="svc-dir">Куда:' +
           '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="proxy"' + (c.dir !== 'direct' ? ' checked' : '') + '>через прокси</label>' +
           '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="direct"' + (c.dir === 'direct' ? ' checked' : '') + '>напрямую</label>' +
@@ -180,6 +188,7 @@
       const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 4, 160) + 'px'; };
       grow();
       ta.addEventListener('input', (e) => { c.text = e.target.value; meta.innerHTML = svcMetaHtml(c, i); grow(); });
+      $('[data-act=url]', el).addEventListener('input', (e) => { c.url = e.target.value; meta.innerHTML = svcMetaHtml(c, i); });
       $('[data-act=dir][value=proxy]', el).addEventListener('change', () => { c.dir = 'proxy'; meta.innerHTML = svcMetaHtml(c, i); });
       $('[data-act=dir][value=direct]', el).addEventListener('change', () => { c.dir = 'direct'; meta.innerHTML = svcMetaHtml(c, i); });
       $('.svc-del', el).addEventListener('click', () => {
