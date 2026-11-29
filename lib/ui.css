@@ -67,6 +67,26 @@ label.field { display: block; font-size: 13px; font-weight: 700; margin: 14px 0 
 @media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
 [hidden] { display: none !important; }
 
+/* Свои сервисы: карточка-аккордеон */
+button.btn.mini { padding: 4px 12px; font-size: 13px; box-shadow: 2px 3px 0 var(--ink); border-width: 2px; }
+.svc { border: 2px solid var(--line); border-radius: 10px; background: var(--ink); margin-bottom: 10px; }
+.svc:not(.on) { opacity: .6; }
+.svc.on { border-color: var(--slime); background: var(--card2); box-shadow: 3px 3px 0 var(--purple); }
+.svc-head { display: flex; gap: 10px; align-items: center; padding: 10px 12px; cursor: pointer; }
+.svc-head input { margin: 0; accent-color: var(--slime); width: 16px; height: 16px; flex: none; cursor: pointer; }
+.svc-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc-meta { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.svc-meta .bad { color: var(--err); font-weight: 700; }
+.chev { flex: none; color: var(--muted); transition: transform .15s; }
+.svc.open .chev { transform: rotate(180deg); }
+.svc-body { padding: 2px 12px 12px; border-top: 2px dashed var(--line); }
+.svc-body .field { margin: 10px 0 6px; }
+.svc-dir { display: flex; gap: 16px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.svc-dir label { display: flex; gap: 6px; align-items: center; cursor: pointer; color: var(--text); }
+.svc-dir input { accent-color: var(--slime); margin: 0; }
+.svc-del { margin-top: 10px; background: none; border: 0; padding: 0; color: var(--err); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.svc-del:hover { text-decoration: underline; }
+
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 2px solid var(--line); margin-bottom: 12px; }
 .tabs button { background: none; border: 0; color: var(--muted); padding: 8px 12px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
 .tabs button.on { color: var(--text); border-bottom-color: var(--slime); }

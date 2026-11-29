@@ -55,12 +55,10 @@
       <label class="opt" id="adsOpt"><input type="checkbox" id="blockAds"><span>Блокировать рекламу<small id="adsHint"></small></span></label>
       <label class="opt"><input type="checkbox" id="finalProxy"><span>Всё остальное тоже через прокси<small>иначе остальное идёт напрямую</small></span></label>
     </div>
-    <div class="grid two" style="margin-top:14px">
-      <div><label class="field" for="proxyDomains">Свои сайты через прокси</label>
-        <textarea id="proxyDomains" class="mono" rows="3" style="min-height:76px" placeholder="example.com&#10;chat.example.org"></textarea></div>
-      <div><label class="field" for="directDomains">Свои сайты напрямую</label>
-        <textarea id="directDomains" class="mono" rows="3" style="min-height:76px" placeholder="mybank.ru"></textarea></div>
-    </div>
+    <div class="sub" style="display:flex;gap:12px;align-items:center;justify-content:space-between">Свои сервисы
+      <button class="btn mini" id="customAdd" type="button">+ Добавить сервис</button></div>
+    <div id="customList"></div>
+    <p class="hint" id="customEmpty">Сервис – имя и пачка доменов с одним направлением, как свой пункт в маршрутизации Keenetic. Вставьте домены одним куском (по одному в строку или через запятую). Клик по свёрнутому сервису раскрывает его.</p>
     <div id="tagBox">
       <label class="field" for="tag">Тег основного сервера</label>
       <input type="text" id="tag" value="vless-reality" spellcheck="false">
@@ -124,11 +122,82 @@
   if ('perService' in saved.mihomo) $('#perService').checked = saved.mihomo.perService;
   if (saved.xray.tag) $('#tag').value = saved.xray.tag;
 
+  // ---------- свои сервисы (общие для обоих ядер: домены – одни и те же данные) ----------
+  const customShared = JSON.parse(store.get('custom') || '[]');
+  const customList = () => customShared;
+  const svcMetaHtml = (c, i) => {
+    const tokens = (c.text || '').split(/[\s,]+/).filter((s) => s.trim()).length;
+    const valid = PM.domains(c.text || '').length, bad = tokens - valid;
+    const parts = [];
+    if (valid) parts.push(valid + ' дом.');
+    if (bad) parts.push('<span class="bad">' + bad + ' не домен' + (bad > 1 ? 'а' : '') + '</span>');
+    parts.push(c.dir === 'direct' ? 'напрямую' : 'прокси');
+    return parts.join(' · ');
+  };
+  const svcCard = (c, i) =>
+    '<div class="svc' + (c.on ? ' on' : '') + (c.open ? ' open' : '') + '">' +
+      '<div class="svc-head">' +
+        '<input type="checkbox" data-act="on"' + (c.on !== false ? ' checked' : '') + '>' +
+        '<span class="svc-name">' + esc(c.name || 'Сервис ' + (i + 1)) + '</span>' +
+        '<span class="svc-meta">' + svcMetaHtml(c, i) + '</span>' +
+        '<span class="chev">▾</span>' +
+      '</div>' +
+      '<div class="svc-body"' + (c.open ? '' : ' hidden') + '>' +
+        '<label class="field" style="margin-top:10px">Имя<input type="text" data-act="name" maxlength="40" value="' + esc(c.name || '') + '"></label>' +
+        '<label class="field">Домены – по одному в строке или через запятую, можно вставить пачкой</label>' +
+        '<textarea class="mono" data-act="text" rows="4" style="min-height:80px" placeholder="example.com&#10;chat.example.org">' + esc(c.text || '') + '</textarea>' +
+        '<div class="svc-dir">Куда:' +
+          '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="proxy"' + (c.dir !== 'direct' ? ' checked' : '') + '>через прокси</label>' +
+          '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="direct"' + (c.dir === 'direct' ? ' checked' : '') + '>напрямую</label>' +
+        '</div>' +
+        '<button class="svc-del" type="button">Удалить сервис</button>' +
+      '</div>' +
+    '</div>';
+
+  function renderCustomList() {
+    const list = customList();
+    $('#customList').innerHTML = list.map(svcCard).join('');
+    $('#customEmpty').hidden = list.length > 0;
+    document.querySelectorAll('#customList .svc').forEach((el, i) => {
+      const c = list[i];
+      const meta = $('.svc-meta', el);
+      $('.svc-head', el).addEventListener('click', (e) => {
+        if (e.target.closest('input')) return;
+        c.open = !c.open;
+        $('.svc-body', el).hidden = !c.open;
+        el.classList.toggle('open', c.open);
+      });
+      $('[data-act=on]', el).addEventListener('change', (e) => {
+        c.on = e.target.checked;
+        el.classList.toggle('on', c.on);
+      });
+      $('[data-act=name]', el).addEventListener('input', (e) => {
+        c.name = e.target.value;
+        $('.svc-name', el).textContent = c.name || 'Сервис ' + (i + 1);
+      });
+      $('[data-act=text]', el).addEventListener('input', (e) => { c.text = e.target.value; meta.innerHTML = svcMetaHtml(c, i); });
+      $('[data-act=dir][value=proxy]', el).addEventListener('change', () => { c.dir = 'proxy'; meta.innerHTML = svcMetaHtml(c, i); });
+      $('[data-act=dir][value=direct]', el).addEventListener('change', () => { c.dir = 'direct'; meta.innerHTML = svcMetaHtml(c, i); });
+      $('.svc-del', el).addEventListener('click', () => {
+        customList().splice(i, 1);
+        renderCustomList();
+        render();
+      });
+    });
+  }
+  $('#customAdd').onclick = () => {
+    customList().push({ name: '', text: '', dir: 'proxy', on: true, open: true });
+    renderCustomList();
+    render();
+    const last = document.querySelector('#customList .svc:last-child [data-act=name]');
+    if (last) last.focus();
+  };
+
   const checked = (n) => Array.from(document.querySelectorAll('input[name=' + n + ']:checked')).map((i) => i.value);
   function opts() {
     const o = {
       blockQuic: $('#blockQuic').checked, blockAds: $('#blockAds').checked, finalProxy: $('#finalProxy').checked,
-      proxyDomains: $('#proxyDomains').value, directDomains: $('#directDomains').value,
+      custom: customList(),
     };
     if (core === 'xray') return Object.assign(o, { bases: checked('base'), services: checked('svcX'), tag: $('#tag').value.trim() || 'vless-reality' });
     const sub = $('#sub').value.trim();
@@ -171,6 +240,7 @@
     $('#tested').textContent = x ? 'Проверено на Xray 26 и XKeen 2.0' : 'Проверено на Mihomo 1.19 и XKeen 2.0 (Keenetic)';
     ['blockQuic', 'blockAds', 'finalProxy'].forEach((k) => { if (k in saved[core]) $('#' + k).checked = saved[core][k]; });
     $('#blockAds').disabled = false; $('#adsOpt').classList.remove('off'); $('#adsHint').textContent = '';
+    renderCustomList();
   }
 
   const EMPTY = '<div class="empty">Добавьте ссылку в шаг 2: здесь появятся файлы.</div>';
@@ -189,6 +259,7 @@
       ? { bases: o.bases, services: o.services, tag: o.tag, blockQuic: o.blockQuic, blockAds: o.blockAds, finalProxy: o.finalProxy }
       : { services: o.services, perService: o.perService, blockQuic: o.blockQuic, blockAds: o.blockAds, finalProxy: o.finalProxy };
     saved[core] = keep; store.set(core, JSON.stringify(keep));
+    store.set('custom', JSON.stringify(customShared));
     document.querySelectorAll('.opt').forEach((l) => { const i = l.querySelector('input'); if (i) l.classList.toggle('on', i.checked); });
 
     const parsed = PM.parseText($('#links').value);
