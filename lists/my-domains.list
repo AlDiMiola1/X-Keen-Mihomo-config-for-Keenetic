@@ -1,12 +1,12 @@
-# Список для роутера. Одна строка – одно правило, домены и IP можно смешивать:
-#   DOMAIN-SUFFIX,example.com   – домен со всеми поддоменами
-#   DOMAIN,example.com          – только точно этот домен
-#   IP-CIDR,1.2.3.0/24          – подсеть; отдельный IP: IP-CIDR,8.8.8.8/32
-# Редактируйте этот файл прямо на GitHub (иконка карандаша) и сохраняйте –
-# роутер подтянет изменения сам в течение часа, без перегенерации конфига.
-# Ссылка на этот файл (вставьте её в карточке сервиса на странице генератора):
-# https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list
-instagramm.com
+# Список для роутера (можно писать просто домены и IP без префиксов — по одному в строке):
+#   example.com         – домен со всеми поддоменами
+#   1.2.3.0/24          – подсеть (или одиночный IP 8.8.8.8)
+#   2a03:2880::/29      – IPv6-подсеть
+# Также понимает готовые строки DOMAIN-SUFFIX, DOMAIN, IP-CIDR, IP-CIDR6.
+# Редактируйте этот файл прямо на GitHub — GitHub Action за пару секунд соберёт
+# готовый валидный файл для Mihomo в lists/compiled/my-domains.list:
+# https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/compiled/my-domains.list
+instagram.com
 102.0.0.0/8
 103.200.28.0/22
 103.214.160.0/20

@@ -1,0 +1,39 @@
+name: Compile Mihomo rule lists
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lists/*.list'
+      - 'lists/*.txt'
+      - 'scripts/compile-lists.js'
+      - '.github/workflows/build-lists.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Compile lists
+        run: node scripts/compile-lists.js
+
+      - name: Commit compiled lists
+        run: |
+          if [ -n "$(git status --porcelain lists/compiled)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add lists/compiled
+            git commit -m "chore(lists): compile Mihomo rule lists"
+            git push
+          fi

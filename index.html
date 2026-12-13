@@ -50,15 +50,17 @@
     <div class="grid" id="servicesMihomo"></div>
     <div class="sub">Дополнительно</div>
     <div class="grid">
-      <label class="opt" id="perServiceOpt"><input type="checkbox" id="perService"><span>Свой выбор сервера для каждого сервиса<small>в панели можно пустить YouTube через один сервер, а Telegram – через другой</small></span></label>
+      <label class="opt" id="perServiceOpt"><input type="checkbox" id="perService"><span>Свой выбор сервера для каждого сервиса<small>создаст отдельные группы в панели zashboard для всех сервисов</small></span></label>
+      <label class="opt"><input type="checkbox" id="directRu" checked><span>Российские сайты и IP напрямую<small>.ru, .рф, .su, category-ru и GeoIP RU → DIRECT (для каскада и прямого сервера)</small></span></label>
       <label class="opt"><input type="checkbox" id="blockQuic" checked><span>Блокировать QUIC<small>видео через прокси грузится стабильнее</small></span></label>
       <label class="opt" id="adsOpt"><input type="checkbox" id="blockAds"><span>Блокировать рекламу<small id="adsHint"></small></span></label>
+      <label class="opt" id="provProxyOpt"><input type="checkbox" id="providersViaProxy"><span>Скачивать списки правил через прокси<small>включите, если провайдер режет доступ к GitHub</small></span></label>
       <label class="opt"><input type="checkbox" id="finalProxy"><span>Всё остальное тоже через прокси<small>иначе остальное идёт напрямую</small></span></label>
     </div>
     <div class="sub" style="display:flex;gap:12px;align-items:center;justify-content:space-between">Свои сервисы
       <button class="btn mini" id="customAdd" type="button">+ Добавить сервис</button></div>
     <div id="customList"></div>
-    <p class="hint" id="customEmpty">Сервис – имя и пачка доменов с одним направлением, как свой пункт в маршрутизации Keenetic. Вставьте домены одним куском (по одному в строку или через запятую). Клик по свёрнутому сервису раскрывает его.</p>
+    <p class="hint" id="customEmpty">Сервис – имя и пачка доменов/IP для отправки через туннель (с выбором протокола и резерва). Вставьте домены одним куском (по одному в строку или через запятую). Клик по свёрнутому сервису раскрывает его.</p>
     <div id="tagBox">
       <label class="field" for="tag">Тег основного сервера</label>
       <input type="text" id="tag" value="vless-reality" spellcheck="false">
@@ -113,22 +115,128 @@
     '<label class="opt" data-svc="' + s.id + '"><input type="checkbox" name="' + name + '" value="' + s.id + '"' +
     ((set.services ? set.services.includes(s.id) : s.on) ? ' checked' : '') + '><span>' + esc(s.label) +
     '<small>' + esc(s.hint || '') + '</small></span></label>').join('');
+  const serviceRoutes = Object.assign({}, saved.mihomo.serviceRoutes || {});
+  Object.keys(serviceRoutes).forEach((k) => {
+    const r = serviceRoutes[k];
+    if (r && (r.primary === 'DIRECT' || r.primary === 'auto')) r.primary = '';
+  });
+  const mihomoSvcHtml = (list, set, routes) => list.map((s) => {
+    const on = set.services ? set.services.includes(s.id) : s.on;
+    const r = routes[s.id] || { primary: '', backup: 'auto' };
+    const showBackup = Boolean(r.primary);
+    return '<div class="opt-card' + (on ? ' on' : '') + '" data-svc="' + s.id + '">' +
+      '<label class="opt"><input type="checkbox" name="svcM" value="' + s.id + '"' + (on ? ' checked' : '') + '><span>' + esc(s.label) +
+      '<small>' + esc(s.hint || '') + '</small></span></label>' +
+      '<div class="opt-route"' + (on ? '' : ' hidden') + '>' +
+        '<label>Через что<select data-svc-route="' + s.id + '" data-role="primary"></select></label>' +
+        '<label class="opt-backup"' + (showBackup ? '' : ' hidden') + '>Резерв<select data-svc-route="' + s.id + '" data-role="backup"></select></label>' +
+      '</div></div>';
+  }).join('');
   $('#bases').innerHTML = Object.keys(XB).map((k) =>
     '<label class="opt"><input type="checkbox" name="base" value="' + k + '"' + ((saved.xray.bases || ['zkeen']).includes(k) ? ' checked' : '') + '>' +
     '<span>' + esc(XB[k].label) + '<small>' + esc(XB[k].hint) + '</small></span></label>').join('');
   $('#servicesXray').innerHTML = svcHtml(XS, saved.xray, 'svcX');
-  $('#servicesMihomo').innerHTML = svcHtml(MS, saved.mihomo, 'svcM');
-  ['blockQuic', 'blockAds', 'finalProxy'].forEach((k) => { if (k in saved[core]) $('#' + k).checked = saved[core][k]; });
+  $('#servicesMihomo').innerHTML = mihomoSvcHtml(MS, saved.mihomo, serviceRoutes);
+  ['blockQuic', 'blockAds', 'finalProxy', 'directRu'].forEach((k) => { if (k in saved[core]) $('#' + k).checked = saved[core][k]; });
   if ('perService' in saved.mihomo) $('#perService').checked = saved.mihomo.perService;
+  if ('providersViaProxy' in saved.mihomo) $('#providersViaProxy').checked = saved.mihomo.providersViaProxy;
   if (saved.xray.tag) $('#tag').value = saved.xray.tag;
+
+  // ---------- маршруты выхода (протоколы, серверы, резервирование) ----------
+  let lastProxies = [], lastHasSub = false, lastRouteSig = '';
+  const PG = PM.PROTO_GROUPS || {};
+  function routeLabel(val, isBackup) {
+    if (!val || val === 'DIRECT') return isBackup ? 'Авто' : 'Общий прокси';
+    if (val === 'auto') return 'Авто';
+    if (val === 'none') return 'Без резерва';
+    if (val.startsWith('@proto:')) {
+      const m = PG[val.slice(7)];
+      return m ? m.label : val;
+    }
+    return val;
+  }
+  function routeOptionsHtml(proxies, hasSub, mode, curVal) {
+    const validProxies = (proxies || []).filter((p) => p.type !== 'mtproto');
+    const opts = [];
+    const seen = new Set();
+    const addOpt = (v, label) => {
+      seen.add(v);
+      opts.push('<option value="' + esc(v) + '"' + (v === curVal ? ' selected' : '') + '>' + esc(label) + '</option>');
+    };
+    if (mode === 'primary') {
+      addOpt('', 'Общий прокси (Авто)');
+    } else {
+      addOpt('auto', 'Авто (любой рабочий)');
+      addOpt('none', 'Без резерва');
+    }
+    const protoOpts = [];
+    Object.keys(PG).forEach((k) => {
+      const m = PG[k];
+      if (hasSub || validProxies.some((p) => m.types.includes(p.type))) {
+        const val = '@proto:' + k;
+        seen.add(val);
+        protoOpts.push('<option value="' + esc(val) + '"' + (val === curVal ? ' selected' : '') + '>' + esc(m.label) + '</option>');
+      }
+    });
+    if (protoOpts.length) opts.push('<optgroup label="По протоколу">' + protoOpts.join('') + '</optgroup>');
+    if (validProxies.length) {
+      const srvOpts = validProxies.map((p) => {
+        seen.add(p.name);
+        const t = p.type === 'hysteria2' ? 'hy2' : p.type;
+        return '<option value="' + esc(p.name) + '"' + (p.name === curVal ? ' selected' : '') + '>' + esc(p.name + ' (' + t + ')') + '</option>';
+      });
+      opts.push('<optgroup label="Серверы">' + srvOpts.join('') + '</optgroup>');
+    }
+    if (curVal && !seen.has(curVal)) {
+      opts.push('<option value="' + esc(curVal) + '" selected>' + esc(routeLabel(curVal, mode === 'backup') + ' (не найден)') + '</option>');
+    }
+    return opts.join('');
+  }
+  function syncRouteSelects(proxies, hasSub, force) {
+    const valid = (proxies || []).filter((p) => p.type !== 'mtproto');
+    const sig = (hasSub ? '1' : '0') + '|' + valid.map((p) => p.name + ':' + p.type).join('|');
+    if (!force && sig === lastRouteSig) return;
+    lastProxies = valid; lastHasSub = hasSub; lastRouteSig = sig;
+    document.querySelectorAll('#servicesMihomo select[data-svc-route]').forEach((sel) => {
+      const id = sel.dataset.svcRoute, role = sel.dataset.role;
+      const r = serviceRoutes[id] || { primary: '', backup: 'auto' };
+      const val = r[role] !== undefined ? r[role] : (role === 'backup' ? 'auto' : '');
+      sel.innerHTML = routeOptionsHtml(valid, hasSub, role, val);
+    });
+    document.querySelectorAll('#customList .svc').forEach((el, i) => {
+      const c = customList()[i];
+      if (!c) return;
+      const pSel = $('[data-act=primary]', el), bSel = $('[data-act=backup]', el);
+      if (pSel) pSel.innerHTML = routeOptionsHtml(valid, hasSub, 'primary', c.primary || '');
+      if (bSel) bSel.innerHTML = routeOptionsHtml(valid, hasSub, 'backup', c.backup !== undefined ? c.backup : 'auto');
+    });
+  }
+  $('#servicesMihomo').addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-svc-route]');
+    if (!sel) return;
+    const id = sel.dataset.svcRoute, role = sel.dataset.role;
+    serviceRoutes[id] = serviceRoutes[id] || { primary: '', backup: 'auto' };
+    serviceRoutes[id][role] = sel.value;
+    if (role === 'primary') {
+      const bw = sel.closest('.opt-route').querySelector('.opt-backup');
+      if (bw) bw.hidden = !sel.value;
+    }
+  });
 
   // ---------- свои сервисы (общие для обоих ядер: домены – одни и те же данные) ----------
   const customShared = JSON.parse(store.get('custom') || '[]');
   const customList = () => customShared;
   // Стандартный пункт «Мой список» – всегда в наборе, выключен по умолчанию.
-  const DEFAULT_LIST_URL = 'https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list';
+  const OLD_LIST_URL = 'https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list';
+  const DEFAULT_LIST_URL = 'https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/compiled/my-domains.list';
+  customShared.forEach((c) => {
+    if (c.preset && c.url === OLD_LIST_URL) c.url = DEFAULT_LIST_URL;
+    if (c.primary === undefined || c.primary === 'DIRECT' || c.primary === 'auto') c.primary = '';
+    if (c.backup === undefined) c.backup = 'auto';
+    c.dir = 'proxy';
+  });
   if (!customShared.some((c) => c.preset)) {
-    customShared.push({ name: 'Мой список', text: '', url: DEFAULT_LIST_URL, dir: 'proxy', on: false, open: false, preset: true });
+    customShared.push({ name: 'Мой список', text: '', url: DEFAULT_LIST_URL, primary: '', backup: 'auto', dir: 'proxy', on: false, open: false, preset: true });
   }
   const svcMetaHtml = (c, i) => {
     const tokens = (c.text || '').split(/[\s,]+/).filter((s) => s.trim()).length;
@@ -140,14 +248,23 @@
     const bad = tokens - valid;
     if (bad) parts.push('<span class="bad">' + bad + ' мимо' + '</span>');
     const u = (c.url || '').trim();
-    if (u && /^https?:\/\/\S+$/.test(u)) parts.push('список по ссылке');
-    else if (u) parts.push('<span class="bad">битая ссылка</span>');
-    parts.push(c.dir === 'direct' ? 'напрямую' : 'прокси');
+    if (u && PM.isListUrl(u)) parts.push('+список URL');
+    else if (u && PM.isLocalPath(u)) parts.push('+файл');
+    else if (u) parts.push('<span class="bad">битый путь/ссылка</span>');
+    if (core === 'xray') {
+      parts.push('через прокси');
+    } else {
+      let rt = routeLabel(c.primary || '');
+      if (c.primary && c.backup !== 'none') rt += ' ⇢ ' + routeLabel(c.backup || 'auto', true);
+      parts.push(rt);
+    }
     return parts.join(' · ');
   };
-  const SVC_TIP = 'Ссылка-список на GitHub работает только в Mihomo – у Xray такого механизма нет. Если ядро Xray: галочку не включайте, домены и IP вставьте текстом выше.';
-  const svcCard = (c, i) =>
-    '<div class="svc' + (c.on ? ' on' : '') + (c.open ? ' open' : '') + '">' +
+  const SVC_TIP = 'Дополнительный список (URL на GitHub или локальный файл на роутере) работает только в Mihomo и дополняет встроенные сервисы и домены выше. Для Xray галочку можно не включать или вставить домены текстом.';
+  const svcCard = (c, i) => {
+    const p = c.primary || '';
+    const showBackup = Boolean(p);
+    return '<div class="svc' + (c.on ? ' on' : '') + (c.open ? ' open' : '') + '">' +
       '<div class="svc-head">' +
         '<input type="checkbox" data-act="on"' + (c.on !== false ? ' checked' : '') + '>' +
         '<span class="svc-name">' + esc(c.name || 'Сервис ' + (i + 1)) + '</span>' +
@@ -159,18 +276,21 @@
         '<label class="field" style="margin-top:10px">Имя<input type="text" data-act="name" maxlength="40" value="' + esc(c.name || '') + '"></label>' +
         '<label class="field">Домены и IP-подсети (CIDR, как маршруты в Keenetic) – по одному в строке или через запятую, можно вставить пачкой</label>' +
         '<textarea class="mono" data-act="text" rows="8" placeholder="example.com&#10;1.2.3.0/24&#10;8.8.8.8">' + esc(c.text || '') + '</textarea>' +
-        '<label class="field">Или ссылка на список в GitHub (raw-файл) – роутер обновит его сам, без перегенерации. В файле строки вида <code>DOMAIN-SUFFIX,example.com</code> (домен с поддоменами) или <code>IP-CIDR,1.2.3.0/24</code> – домены и IP можно смешивать. Она главнее списка выше.</label>' +
-        '<input type="url" data-act="url" value="' + esc(c.url || '') + '" placeholder="https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/my-domains.list">' +
-        '<p class="hint" style="margin:6px 0 0">Ссылка-список работает только в <b>Mihomo</b> – у Xray такого механизма нет: если ядро Xray, галочку не включайте, а вставьте домены и IP текстом выше.</p>' +
-        '<div class="svc-dir">Куда:' +
-          '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="proxy"' + (c.dir !== 'direct' ? ' checked' : '') + '>через прокси</label>' +
-          '<label><input type="radio" name="svcdir' + i + '" data-act="dir" value="direct"' + (c.dir === 'direct' ? ' checked' : '') + '>напрямую</label>' +
-        '</div>' +
+        '<label class="field">Дополнительный список (путь на роутере или ссылка на GitHub) — <b>дополняет</b> домены выше и встроенные сервисы</label>' +
+        '<input type="text" class="mono" data-act="url" value="' + esc(c.url || '') + '" placeholder="./rules/extra.list или https://raw.githubusercontent.com/.../lists/compiled/my-domains.list">' +
+        '<p class="hint" style="margin:6px 0 0">Для <b>Mihomo</b>: укажите URL файла из <code>lists/compiled/</code> на GitHub (обновляется сам каждые 15 мин, в исходник можно писать голые домены и IP) <b>или</b> локальный путь вроде <code>./rules/extra.list</code> (править прямо в XKeen UI, перечитать кнопкой ↻ в zashboard без рестарта).</p>' +
+        (core === 'mihomo'
+          ? '<div class="svc-routes">' +
+              '<label>Основной выход<select data-act="primary"></select></label>' +
+              '<label class="svc-backup-wrap"' + (showBackup ? '' : ' hidden') + '>Резерв (если основной упал)<select data-act="backup"></select></label>' +
+            '</div>'
+          : '') +
         (c.preset
-          ? '<p class="hint" style="margin:10px 0 0">Стандартный пункт: список лежит в репозитории (<code>lists/my-domains.list</code>) – правьте его на GitHub, роутер обновит сам. Удалить его нельзя, можно выключить галочкой.</p>'
+          ? '<p class="hint" style="margin:10px 0 0">Стандартный пункт: исходник лежит в <code>lists/my-domains.list</code> (пишите туда просто домены и IP без префиксов), а роутер качает автособранный <code>lists/compiled/my-domains.list</code>. Удалить нельзя, можно выключить галочкой.</p>'
           : '<button class="svc-del" type="button">Удалить сервис</button>') +
       '</div>' +
     '</div>';
+  };
 
   function renderCustomList() {
     const list = customList();
@@ -199,8 +319,24 @@
       grow();
       ta.addEventListener('input', (e) => { c.text = e.target.value; meta.innerHTML = svcMetaHtml(c, i); grow(); });
       $('[data-act=url]', el).addEventListener('input', (e) => { c.url = e.target.value; meta.innerHTML = svcMetaHtml(c, i); });
-      $('[data-act=dir][value=proxy]', el).addEventListener('change', () => { c.dir = 'proxy'; meta.innerHTML = svcMetaHtml(c, i); });
-      $('[data-act=dir][value=direct]', el).addEventListener('change', () => { c.dir = 'direct'; meta.innerHTML = svcMetaHtml(c, i); });
+      const pSel = $('[data-act=primary]', el), bSel = $('[data-act=backup]', el);
+      if (pSel) {
+        pSel.innerHTML = routeOptionsHtml(lastProxies, lastHasSub, 'primary', c.primary || '');
+        pSel.addEventListener('change', () => {
+          c.primary = pSel.value;
+          c.dir = 'proxy';
+          const bw = $('.svc-backup-wrap', el);
+          if (bw) bw.hidden = !c.primary;
+          meta.innerHTML = svcMetaHtml(c, i);
+        });
+      }
+      if (bSel) {
+        bSel.innerHTML = routeOptionsHtml(lastProxies, lastHasSub, 'backup', c.backup !== undefined ? c.backup : 'auto');
+        bSel.addEventListener('change', () => {
+          c.backup = bSel.value;
+          meta.innerHTML = svcMetaHtml(c, i);
+        });
+      }
       const del = $('.svc-del', el);
       if (del) del.addEventListener('click', () => {
         customList().splice(i, 1);
@@ -210,7 +346,7 @@
     });
   }
   $('#customAdd').onclick = () => {
-    customList().push({ name: '', text: '', dir: 'proxy', on: true, open: true });
+    customList().push({ name: '', text: '', url: '', primary: '', backup: 'auto', dir: 'proxy', on: true, open: true });
     renderCustomList();
     render();
     const last = document.querySelector('#customList .svc:last-child [data-act=name]');
@@ -220,12 +356,17 @@
   const checked = (n) => Array.from(document.querySelectorAll('input[name=' + n + ']:checked')).map((i) => i.value);
   function opts() {
     const o = {
-      blockQuic: $('#blockQuic').checked, blockAds: $('#blockAds').checked, finalProxy: $('#finalProxy').checked,
+      blockQuic: $('#blockQuic').checked, blockAds: $('#blockAds').checked,
+      finalProxy: $('#finalProxy').checked, directRu: $('#directRu').checked,
       custom: customList(),
     };
     if (core === 'xray') return Object.assign(o, { bases: checked('base'), services: checked('svcX'), tag: $('#tag').value.trim() || 'vless-reality' });
     const sub = $('#sub').value.trim();
-    return Object.assign(o, { services: checked('svcM'), perService: $('#perService').checked, subscription: /^https?:\/\/\S+$/.test(sub) ? sub : '', secret, target: router === 'openwrt' ? 'nikki' : 'xkeen' });
+    return Object.assign(o, {
+      services: checked('svcM'), perService: $('#perService').checked, serviceRoutes,
+      providersViaProxy: $('#providersViaProxy').checked,
+      subscription: /^https?:\/\/\S+$/.test(sub) ? sub : '', secret, target: router === 'openwrt' ? 'nikki' : 'xkeen',
+    });
   }
 
   // Без нужной базы V2Fly сервис недоступен: галочку снимаем, но помним выбор до возвращения базы.
@@ -256,15 +397,16 @@
       : 'Ссылки на серверы или подписка: получите готовый <code>config.yaml</code> с правилами для нужных сервисов, автовыбором быстрого сервера и веб-панелью. Для Keenetic (XKeen) и OpenWrt (Nikki).';
     $('#serversTitle').textContent = x ? 'Ссылки на серверы' : 'Серверы';
     $('#subBox').hidden = x;
-    $('#basesBox').hidden = !x; $('#tagBox').hidden = !x; $('#perServiceOpt').hidden = x;
+    $('#basesBox').hidden = !x; $('#tagBox').hidden = !x; $('#perServiceOpt').hidden = x; $('#provProxyOpt').hidden = x;
     $('#servicesXray').hidden = !x; $('#servicesMihomo').hidden = x;
     $('#serversHint').innerHTML = x
-      ? 'Поддерживаются vless (REALITY, TLS, ws, gRPC, xhttp, httpupgrade), vmess, trojan, shadowsocks, Hysteria2 и WireGuard. Несколько серверов: Xray сам выберет самый быстрый. TUIC и AmneziaWG работают через Mihomo.'
-      : 'Подписку роутер скачает сам и будет обновлять каждый час. Поддерживаются vless (REALITY, TLS, ws, gRPC, xhttp), vmess, trojan, shadowsocks, Hysteria2, TUIC, WireGuard и AmneziaWG (ссылки wireguard:// и vpn:// из 3X-UI).';
+      ? 'Поддерживаются vless (REALITY, TLS, ws, gRPC, xhttp, httpupgrade), vmess, trojan, shadowsocks, Hysteria2, WireGuard, http и socks5. Несколько серверов: Xray сам выберет самый быстрый. TUIC и AmneziaWG работают через Mihomo.'
+      : 'Подписку роутер скачает сам и будет обновлять каждый час. Поддерживаются vless (REALITY, TLS, ws, gRPC, xhttp), vmess, trojan, shadowsocks, Hysteria2, TUIC, WireGuard, AmneziaWG (wireguard:// и vpn://), http:// и socks5://.';
     $('#tested').textContent = x ? 'Проверено на Xray 26 и XKeen 2.0' : 'Проверено на Mihomo 1.19 и XKeen 2.0 (Keenetic)';
-    ['blockQuic', 'blockAds', 'finalProxy'].forEach((k) => { if (k in saved[core]) $('#' + k).checked = saved[core][k]; });
+    ['blockQuic', 'blockAds', 'finalProxy', 'directRu'].forEach((k) => { if (k in saved[core]) $('#' + k).checked = saved[core][k]; });
     $('#blockAds').disabled = false; $('#adsOpt').classList.remove('off'); $('#adsHint').textContent = '';
     renderCustomList();
+    syncRouteSelects(lastProxies, lastHasSub, true);
   }
 
   const EMPTY = '<div class="empty">Добавьте ссылку в шаг 2: здесь появятся файлы.</div>';
@@ -277,22 +419,32 @@
 
   function render() {
     if (core === 'xray') syncXray(opts());
+    const parsed = PM.parseText($('#links').value);
+    const subTrim = $('#sub').value.trim();
+    const hasSub = core === 'mihomo' && /^https?:\/\/\S+$/.test(subTrim);
+    syncRouteSelects(parsed.proxies, hasSub);
     const o = opts();
     store.set('router', router); store.set('core', core);
     const keep = core === 'xray'
-      ? { bases: o.bases, services: o.services, tag: o.tag, blockQuic: o.blockQuic, blockAds: o.blockAds, finalProxy: o.finalProxy }
-      : { services: o.services, perService: o.perService, blockQuic: o.blockQuic, blockAds: o.blockAds, finalProxy: o.finalProxy };
+      ? { bases: o.bases, services: o.services, tag: o.tag, blockQuic: o.blockQuic, blockAds: o.blockAds, finalProxy: o.finalProxy, directRu: o.directRu }
+      : { services: o.services, perService: o.perService, serviceRoutes: o.serviceRoutes, providersViaProxy: o.providersViaProxy, blockQuic: o.blockQuic, blockAds: o.blockAds, finalProxy: o.finalProxy, directRu: o.directRu };
     saved[core] = keep; store.set(core, JSON.stringify(keep));
     store.set('custom', JSON.stringify(customShared));
     document.querySelectorAll('.opt').forEach((l) => { const i = l.querySelector('input'); if (i) l.classList.toggle('on', i.checked); });
+    document.querySelectorAll('.opt-card').forEach((card) => {
+      const cb = card.querySelector('input[type=checkbox]');
+      if (!cb) return;
+      card.classList.toggle('on', cb.checked);
+      const rb = card.querySelector('.opt-route');
+      if (rb) rb.hidden = !cb.checked;
+    });
 
-    const parsed = PM.parseText($('#links').value);
     let r = null, err = '', skipped = [];
     try {
       if (core === 'xray') { if (parsed.proxies.length) { r = PM.buildXray(parsed.proxies, o); skipped = r.skipped; } }
       else if (parsed.proxies.length || o.subscription) r = PM.buildMihomo(parsed.proxies, o);
     } catch (e) { err = e.message; }
-    if (core === 'mihomo' && $('#sub').value.trim() && !o.subscription) err = 'Подписка должна начинаться с http:// или https://';
+    if (core === 'mihomo' && subTrim && !o.subscription) err = 'Подписка должна начинаться с http:// или https://';
     UI.renderParsed($('#parsed'), parsed, skipped);
 
     if (!r) {
@@ -323,9 +475,12 @@
     if (core === 'xray' && r.count > 1) notes.push('Серверов: ' + r.count + '. Xray будет каждую минуту проверять их и выбирать самый быстрый.');
     if (skipped.length) notes.push('Пропущено: ' + skipped.map((s) => s.name + ' – ' + s.error).join('; '));
     (r.warnings || []).forEach((w) => notes.push(w));
+    if (r.localFiles && r.localFiles.length) {
+      notes.push('Локальные списки (' + r.localFiles.join(', ') + '): при вставке config.yaml вручную через XKeen UI создайте эти файлы на роутере (команда SSH ниже создаёт их автоматически).');
+    }
     $('#note').innerHTML = notes.map((n) => '<div class="msg warn">' + esc(n) + '</div>').join('');
 
-    const cmd = PM.routerCommand(router, core, files);
+    const cmd = PM.routerCommand(router, core, files, { localFiles: r.localFiles });
     const how = [
       '<li>Подключитесь к роутеру: <code>' + esc(R[router].ssh) + '</code></li>',
       router === 'openwrt' ? '<li>Nikki уже должен быть установлен (как это сделать – в инструкции).</li>' : (core === 'mihomo' ? '<li>Если XKeen сейчас работает на Xray, сначала выполните <code>xkeen -mihomo</code></li>' : ''),
