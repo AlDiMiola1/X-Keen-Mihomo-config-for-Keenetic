@@ -6,7 +6,6 @@
 # Редактируйте этот файл прямо на GitHub — GitHub Action за пару секунд соберёт
 # готовый валидный файл для Mihomo в lists/compiled/my-domains.list:
 # https://raw.githubusercontent.com/AlDiMiola1/X-Keen-Mihomo-config-for-Keenetic/main/lists/compiled/my-domains.list
-instagram.com
 102.0.0.0/8
 103.200.28.0/22
 103.214.160.0/20
