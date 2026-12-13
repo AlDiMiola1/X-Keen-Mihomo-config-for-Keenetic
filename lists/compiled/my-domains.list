@@ -1,6 +1,6 @@
 # Автосборка для Mihomo (behavior: classical, format: text)
 # Источник: lists/my-domains.list
-# Правил: 134 (доменов: 7, IPv4: 122, IPv6: 5)
+# Правил: 129 (доменов: 2, IPv4: 122, IPv6: 5)
 DOMAIN-SUFFIX,instagram.com
 IP-CIDR,102.0.0.0/8,no-resolve
 IP-CIDR,103.200.28.0/22,no-resolve
@@ -129,9 +129,4 @@ IP-CIDR6,2a01:288:4000:4::/64,no-resolve
 IP-CIDR6,2a01:288::/32,no-resolve
 IP-CIDR6,2a02:2d8::/32,no-resolve
 IP-CIDR6,2a03:2880::/29,no-resolve
-DOMAIN-SUFFIX,cdninstagram.com
-DOMAIN-SUFFIX,edge-mqtt.facebook.com
-DOMAIN-SUFFIX,connect.facebook.net
-DOMAIN-SUFFIX,instagram-p3-shv-01-hel3.fbcdn.com
-DOMAIN-SUFFIX,fna-instagram-shv-01-fagc1.fbcdn.net
 DOMAIN-SUFFIX,ig.me
